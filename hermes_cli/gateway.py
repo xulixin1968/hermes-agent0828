@@ -19,6 +19,7 @@ import textwrap
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from xml.sax.saxutils import escape as _xml_escape
 
 # Ensure /bin and /usr/bin are on PATH so launchctl/systemctl are discoverable
 # when running under UV's bundled Python which ships a minimal PATH (#3849).
@@ -71,6 +72,12 @@ from hermes_cli.setup import (
 from hermes_cli.colors import Colors, color
 
 logger = logging.getLogger(__name__)
+
+
+def _plist_string(value: object) -> str:
+    """Return a launchd plist string element with XML-sensitive chars escaped."""
+    return f"<string>{_xml_escape(str(value))}</string>"
+
 
 # =============================================================================
 # Process Management (for manual gateway runs)
@@ -5206,7 +5213,7 @@ def generate_launchd_plist() -> str:
     # The stderr wrapper preserves launchd's restart semantics while adding
     # timestamps to raw stderr lines before they land in gateway.error.log.
     prog_args = [
-        f"<string>{part}</string>"
+        _plist_string(part)
         for part in _timestamped_stderr_gateway_command(
             err_path, external_supervisor=True
         )
@@ -5240,7 +5247,7 @@ def generate_launchd_plist() -> str:
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>{label}</string>
+    {_plist_string(label)}
 
     <key>ProgramArguments</key>
     <array>
@@ -5248,16 +5255,16 @@ def generate_launchd_plist() -> str:
     </array>
     
     <key>WorkingDirectory</key>
-    <string>{working_dir}</string>
+    {_plist_string(working_dir)}
     
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>{sane_path}</string>
+        {_plist_string(sane_path)}
         <key>VIRTUAL_ENV</key>
-        <string>{venv_dir}</string>
+        {_plist_string(venv_dir)}
         <key>HERMES_HOME</key>
-        <string>{hermes_home}</string>
+        {_plist_string(hermes_home)}
     </dict>
 
     <key>LimitLoadToSessionType</key>
@@ -5283,10 +5290,10 @@ def generate_launchd_plist() -> str:
     <integer>25</integer>
 {nofile_block}
     <key>StandardOutPath</key>
-    <string>{log_dir}/gateway.log</string>
+    {_plist_string(log_dir / "gateway.log")}
     
     <key>StandardErrorPath</key>
-    <string>{log_dir}/gateway.error.log</string>
+    {_plist_string(log_dir / "gateway.error.log")}
 </dict>
 </plist>
 """
